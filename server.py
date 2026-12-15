@@ -65,6 +65,9 @@ class MovieBoxHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         clean_path = urllib.parse.unquote(parsed.path)
+        if clean_path == "/moviebox-apk" or clean_path.startswith("/moviebox-apk/"):
+            clean_path = clean_path[len("/moviebox-apk"):] or "/"
+            self.path = clean_path + (f"?{parsed.query}" if parsed.query else "")
         fs_target = os.path.join(ROOT, clean_path.lstrip("/"))
         if os.path.isdir(fs_target) and not clean_path.endswith("/"):
             index_inside = os.path.join(fs_target, "index.html")
