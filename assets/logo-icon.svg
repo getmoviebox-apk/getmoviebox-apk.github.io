@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none">
+  <defs>
+    <linearGradient id="mbTriGrad" x1="25" y1="15" x2="220" y2="275" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0055ff"/>
+      <stop offset="42%" stop-color="#1982d8"/>
+      <stop offset="76%" stop-color="#2eb5b6"/>
+      <stop offset="100%" stop-color="#6ae0b2"/>
+    </linearGradient>
+    <linearGradient id="mbArrowGrad" x1="175" y1="52" x2="175" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="52%" stop-color="#ffffff" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <clipPath id="mbTriClip">
+      <path d="M22 46 C22 14, 54 1, 80 18 L258 122 C282 136, 282 168, 258 182 L80 282 C54 298, 22 284, 22 252 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Main rounded play triangle -->
+  <path d="M22 46 C22 14, 54 1, 80 18 L258 122 C282 136, 282 168, 258 182 L80 282 C54 298, 22 284, 22 252 Z" fill="url(#mbTriGrad)"/>
+
+  <!-- Subtle diagonal glossy bands inside triangle -->
+  <g clip-path="url(#mbTriClip)">
+    <polygon points="10,42 290,210 290,256 10,88" fill="#ffffff" fill-opacity="0.10"/>
+    <polygon points="10,126 290,294 290,320 10,152" fill="#ffffff" fill-opacity="0.08"/>
+    <rect x="140" y="0" width="150" height="300" fill="#ffffff" fill-opacity="0.06"/>
+  </g>
+
+  <!-- Filmstrip holes along left edge -->
+  <g fill="#ffffff">
+    <rect x="42" y="54" width="11" height="24" rx="5.5"/>
+    <rect x="42" y="90" width="11" height="24" rx="5.5"/>
+    <rect x="42" y="126" width="11" height="24" rx="5.5"/>
+    <rect x="42" y="162" width="11" height="24" rx="5.5"/>
+    <rect x="42" y="198" width="11" height="24" rx="5.5"/>
+    <rect x="42" y="234" width="11" height="24" rx="5.5"/>
+  </g>
+
+  <!-- Download arrow shaft (clipped cleanly to triangle top) + arrowhead -->
+  <g>
+    <g clip-path="url(#mbTriClip)">
+      <rect x="141" y="52" width="68" height="145" fill="url(#mbArrowGrad)"/>
+    </g>
+    <path d="M107 188 H243 C251 188, 255 197, 249 204 L182 288 C178 293, 172 293, 168 288 L101 204 C95 197, 99 188, 107 188 Z" fill="#ffffff"/>
+  </g>
+</svg>
