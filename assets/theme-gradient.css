@@ -5616,8 +5616,20 @@ iframe {
 
 .entry-content > .kb-row-layout-wrap:not(:first-child),
 #colophon {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 560px;
+  contain: layout style;
+}
+
+.hero-active-float,
+.hero-active-float img {
+  animation: none !important;
+}
+
+.cyber-glass-card,
+.alt-card,
+.feature-card,
+.pros-cons-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .mb-drawer,
