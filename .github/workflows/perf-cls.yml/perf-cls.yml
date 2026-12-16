@@ -1,0 +1,137 @@
+name: Perf CLS fix
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/perf-cls.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet Pillow
+      - name: Patch HTML for CLS INP and fonts
+        run: |
+          cat > /tmp/p.py <<'PY'
+          import os,re,urllib.parse,glob
+          try:
+              from PIL import Image
+          except Exception:
+              Image=None
+          root=os.getcwd()
+          bybase={}
+          for dp,dn,fn in os.walk(root):
+              if '.git' in dp: continue
+              for f in fn:
+                  bybase.setdefault(f.lower(),[]).append(os.path.join(dp,f))
+          def dims(path):
+              try:
+                  if path.lower().endswith('.svg'):
+                      t=open(path,encoding='utf-8',errors='ignore').read(4000)
+                      m=re.search(r'viewBox=["\']([\d.\s-]+)',t)
+                      if m:
+                          p=m.group(1).split()
+                          if len(p)==4: return int(float(p[2])),int(float(p[3]))
+                      return 200,60
+                  if Image:
+                      with Image.open(path) as im: return im.size
+              except Exception:
+                  pass
+              return None
+          def resolve(src,htmlfile):
+              s=src.split('?')[0].split('#')[0]
+              s=urllib.parse.unquote(s)
+              if s.startswith('http'): return None
+              cands=[]
+              if s.startswith('/'):
+                  cands.append(os.path.normpath(os.path.join(root,s.lstrip('/'))))
+              else:
+                  cands.append(os.path.normpath(os.path.join(os.path.dirname(htmlfile),s)))
+                  cands.append(os.path.normpath(os.path.join(root,s)))
+              for c in cands:
+                  if os.path.isfile(c): return c
+              b=os.path.basename(s).lower()
+              hits=bybase.get(b,[])
+              return hits[0] if len(hits)==1 else None
+          def webp_variant(src,htmlfile):
+              if re.search(r'\.(png|jpe?g)$',src.split('?')[0],re.I):
+                  cand=re.sub(r'\.(png|jpe?g)$','.webp',src,flags=re.I)
+                  if resolve(cand,htmlfile): return cand
+              return src
+          crit='''<style id="mb-cls-fix">/*MBCLS*/html{scrollbar-gutter:stable}img{height:auto;max-width:100%}img[width][height]{aspect-ratio:auto}video,iframe{aspect-ratio:16/9;width:100%;height:auto}#masthead,.site-header,header{min-height:72px}.splide,.splide__track,.kt-blocks-carousel{min-height:280px}.splide__slide img{width:100%;height:100%;object-fit:cover}.custom-logo-link img,.site-branding img{height:auto}footer,#colophon{min-height:120px}main section{overflow-anchor:auto}</style>'''
+          theme_extra='''\n/* MB CLS FIX v51: reserve space, font swap, no late shift */\nhtml{scrollbar-gutter:stable}\nimg{height:auto;max-width:100%}\n#masthead,.site-header{min-height:72px}\n.splide,.splide__track,.kt-blocks-carousel{min-height:280px}\n.splide__slide img{width:100%;height:100%;object-fit:cover}\nvideo,iframe{aspect-ratio:16/9}\n@font-face{font-display:swap}\n.mb-drawer,.mobile-nav-drawer{position:fixed}\n'''
+          changed=[]
+          for hf in sorted(glob.glob(root+'/**/*.html',recursive=True)):
+              if '/.git/' in hf: continue
+              t=open(hf,encoding='utf-8',errors='ignore').read()
+              orig=t
+              imgs=list(re.finditer(r'<img\b[^>]*>',t,re.I))
+              hero_src=None
+              for m in imgs:
+                  s=m.group(0)
+                  sm=re.search(r'\bsrc\s*=\s*["\']([^"\']+)',s,re.I)
+                  if sm and 'hero' in sm.group(1).lower() and not hero_src: hero_src=sm.group(1)
+              if not hero_src and len(imgs)>1:
+                  sm=re.search(r'\bsrc\s*=\s*["\']([^"\']+)',imgs[1].group(0),re.I)
+                  if sm: hero_src=sm.group(1)
+              idx=[0]
+              def repl(m):
+                  s=m.group(0); i=idx[0]; idx[0]+=1
+                  sm=re.search(r'\bsrc\s*=\s*["\']([^"\']+)',s,re.I)
+                  if not sm: return s
+                  src0=sm.group(1); src=webp_variant(src0,hf)
+                  if src!=src0: s=s.replace(src0,src)
+                  p=resolve(src,hf)
+                  d=dims(p) if p else None
+                  add=''
+                  if d and not re.search(r'\bwidth\s*=',s,re.I): add+=f' width="{d[0]}"'
+                  if d and not re.search(r'\bheight\s*=',s,re.I): add+=f' height="{d[1]}"'
+                  ishero=('hero' in src.lower()) or i==1
+                  if not re.search(r'\bloading\s*=',s,re.I):
+                      add+= ' loading="eager" fetchpriority="high"' if (ishero or i==0) else ' loading="lazy" fetchpriority="low"'
+                  elif i>1 and not ishero:
+                      s=re.sub(r'loading\s*=\s*["\']eager["\']','loading="lazy"',s,flags=re.I)
+                  if not re.search(r'\bdecoding\s*=',s,re.I): add+=' decoding="async"'
+                  if add:
+                      if s.rstrip().endswith('/>'): s=s.rstrip()[:-2]+add+' />'
+                      else: s=s.rstrip()[:-1]+add+'>'
+                  return s
+              t=re.sub(r'<img\b[^>]*>',repl,t,flags=re.I)
+              t=re.sub(r'(fonts\.googleapis\.com/[^"\' ]*?)(["\'])',lambda m: m.group(1)+('' if 'display=' in m.group(1) else '&display=swap')+m.group(2),t)
+              t=re.sub(r'theme-gradient\.css\?v=\d+','theme-gradient.css?v=51',t)
+              def dfr(m):
+                  s=m.group(0)
+                  if re.search(r'\b(defer|async)\b',s,re.I) or 'ld+json' in s: return s
+                  return s.replace('<script','<script defer',1)
+              t=re.sub(r'<script\b[^>]*\bsrc\s*=[^>]*>',dfr,t,flags=re.I)
+              if 'mb-cls-fix' not in t:
+                  pre=''
+                  if 'fonts.googleapis.com' in t and 'fonts.gstatic.com' not in t:
+                      pre+='<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+                  if hero_src:
+                      hs=webp_variant(hero_src,hf)
+                      pre+=f'<link rel="preload" as="image" href="{hs}" fetchpriority="high">'
+                  t=t.replace('</head>',pre+crit+'</head>',1) if '</head>' in t.lower() else pre+crit+t
+              if t!=orig:
+                  open(hf,'w',encoding='utf-8').write(t); changed.append(os.path.relpath(hf,root))
+          tp=os.path.join(root,'assets/theme-gradient.css')
+          if os.path.isfile(tp):
+              c=open(tp,encoding='utf-8',errors='ignore').read()
+              if 'MB CLS FIX v51' not in c:
+                  open(tp,'a',encoding='utf-8').write(theme_extra)
+          print('changed',changed)
+          PY
+          python3 /tmp/p.py
+      - name: Commit changes
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email github-actions[bot]@users.noreply.github.com
+          git add -A
+          if git diff --cached --quiet; then echo 'no changes'; exit 0; fi
+          git commit -m 'Perf CLS: image dimensions, reserved header/carousel space, font swap, preload hero only, defer JS'
+          git push
