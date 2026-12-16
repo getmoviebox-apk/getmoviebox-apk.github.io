@@ -51,4 +51,22 @@
   } else {
     initMobileNav();
   }
+
+  document.addEventListener("click", function (e) {
+    var link = e.target && e.target.closest ? e.target.closest('a[href="https://getmoviebox-apk.github.io/download/"]') : null;
+    if (!link) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent)) return;
+    e.preventDefault();
+    var frame = document.getElementById("mbapk-dl-frame");
+    if (!frame) {
+      frame = document.createElement("iframe");
+      frame.id = "mbapk-dl-frame";
+      frame.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden;";
+      frame.setAttribute("aria-hidden", "true");
+      frame.tabIndex = -1;
+      document.body.appendChild(frame);
+    }
+    frame.src = "/download/?t=" + Date.now();
+  });
 })();
